@@ -89,7 +89,7 @@ const PROF_COLORS = {
 
       <div className="dashboard-row">
         <div className="card dash-card">
-          <h3> Top Skills</h3>
+          <h3> Top Skill</h3>
           <hr />
           
 <div style={{ display: 'flex', gap: 16, marginBottom: 10 }}>
