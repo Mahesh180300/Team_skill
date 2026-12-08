@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import api from "../api";
@@ -19,6 +19,7 @@ import DonutChart from "../components/common/DonutChart";
 import SkillTypeBarChart from "../components/common/SkillTypeBarChart";
 import CertLogo from "../components/common/CertLogo";
 import { useSidebar } from "../context/SidebarContext";
+import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -42,6 +43,67 @@ export default function ProfilePage() {
   const callDeleteResume = useApi(setDeletingResume);
   // const callAvatar = useApi(setUploadingAvatar);
   // const callDeleteAvatar = useApi(setDeletingAvatar);
+  const notificationRef = useRef(null);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationError, setNotificationError] = useState("");
+
+  const loadNotifications = async () => {
+    try {
+      const data = await api.getNotifications(token);
+      setNotifications(data.items || []);
+      setUnreadCount(data.unreadCount || 0);
+      setNotificationError("");
+    } catch (error) {
+      setNotificationError(error.message || "Unable to load notifications.");
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await api.markAllNotificationsAsRead(token);
+      setNotifications((items) => items.map((item) => ({ ...item, isRead: true })));
+      setUnreadCount(0);
+    } catch (error) {
+      setNotificationError(error.message || "Unable to update notifications.");
+    }
+  };
+
+  const markAsRead = async (id) => {
+    const notification = notifications.find((item) => item.id === id);
+    if (!notification || notification.isRead) return;
+    try {
+      await api.markNotificationAsRead(token, id);
+      setNotifications((items) => items.map((item) => (
+        item.id === id ? { ...item, isRead: true } : item
+      )));
+      setUnreadCount((count) => Math.max(0, count - 1));
+    } catch (error) {
+      setNotificationError(error.message || "Unable to update notification.");
+    }
+  };
+
+  const formatNotificationTime = (date) => {
+    const elapsed = Math.max(0, Date.now() - new Date(date).getTime());
+    const minutes = Math.floor(elapsed / 60000);
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+    return new Date(date).toLocaleDateString();
+  };
+
+  useEffect(() => {
+    if (!token) return undefined;
+    loadNotifications();
+    const intervalId = setInterval(loadNotifications, 30000);
+    return () => clearInterval(intervalId);
+  }, [token]);
+
+
 
   const showToast = (text) => {
     setMsg(text);
@@ -102,6 +164,7 @@ export default function ProfilePage() {
       setSharedProfile(updated);
       setEditing(false);
       showToast("Profile updated");
+      loadNotifications();
       window.dispatchEvent(new Event('profile-updated'));
     });
   };
@@ -119,6 +182,7 @@ export default function ProfilePage() {
           setProfile((p) => ({ ...p, ...data }));
           setSharedProfile((p) => ({ ...p, ...data }));
           showToast("Resume uploaded successfully");
+          loadNotifications();
           window.dispatchEvent(new Event('profile-updated'));
         } else if (data.error) {
           showToast(data.error);
@@ -137,6 +201,26 @@ export default function ProfilePage() {
       showToast("Resume deleted successfully.");
     });
   };
+
+  useEffect(() => {
+    if (!notificationOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (!notificationRef.current?.contains(event.target)) {
+        setNotificationOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setNotificationOpen(false);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [notificationOpen]);
 
   const projectFontSize = (name) => {
     if (!name) return undefined;
@@ -173,11 +257,83 @@ export default function ProfilePage() {
   return (
     <div className="page">
       <h2>My Profile</h2>
-      <Breadcrumb action={
-        <Button variant="primary" onClick={() => setEditing(true)} style={{ whiteSpace: "nowrap" }}>
-          Edit Profile
-        </Button>
-      } />
+     <Breadcrumb
+  action={
+    <div className="profile-header-actions">
+
+<div className="notification-wrapper" ref={notificationRef}>
+  <button
+    className="profile-notification-btn"
+    type="button"
+    title="Notifications"
+    aria-label="Notifications"
+    aria-expanded={notificationOpen}
+    aria-haspopup="true"
+    aria-controls="profile-notification-dropdown"
+    onClick={() => {
+      const willOpen = !notificationOpen;
+      setNotificationOpen(willOpen);
+      if (willOpen) loadNotifications();
+    }}
+  >
+    <NotificationsNoneIcon sx={{ fontSize: 23 }} />
+   {unreadCount > 0 && (
+  <span className="notification-badge" aria-hidden="true">
+    {unreadCount}
+  </span>
+)}
+  </button>
+
+  {notificationOpen && (
+    <div className="notification-dropdown" id="profile-notification-dropdown" role="region" aria-label="Notifications">
+    <div className="notification-header">
+  <h3>Notifications</h3>
+
+  <div className="notification-header-actions">
+    <span>{unreadCount} New</span>
+
+    {unreadCount > 0 && (
+      <button
+        type="button"
+        className="mark-read-btn"
+        onClick={markAllAsRead}
+      >
+        Mark all as read
+      </button>
+    )}
+  </div>
+</div>
+
+     {notificationError && <p role="alert">{notificationError}</p>}
+     {!notificationError && notifications.length === 0 && (
+       <p className="empty-sm">You're all caught up.</p>
+     )}
+     {notifications.map((notification) => (
+      <div
+        key={notification.id}
+        className={`notification-item ${notification.isRead ? "read" : "unread"}`}
+        onClick={() => markAsRead(notification.id)}
+      >
+        <strong>{notification.title}</strong>
+        <p>{notification.message}</p>
+        <small>{formatNotificationTime(notification.createdAt)}</small>
+      </div>
+    ))}
+
+  </div>
+)}
+</div>
+
+      <Button
+        variant="primary"
+        onClick={() => setEditing(true)}
+        style={{ whiteSpace: "nowrap" }}
+      >
+        Edit Profile
+      </Button>
+    </div>
+  }
+  />
       {msg && <div className="toast success">{msg}</div>}
 
       <DialogBox

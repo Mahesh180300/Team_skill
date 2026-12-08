@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { getCertificationLogo } from "../../utils/certLogo";
 import { FaCertificate } from "react-icons/fa";
-
+import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 /**
  * Renders the real official brand logo for a certification name.
  *

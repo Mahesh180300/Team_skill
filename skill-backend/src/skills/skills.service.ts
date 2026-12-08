@@ -3,12 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Skill } from './skill.entity';
 import { User } from '../users/user.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class SkillsService {
   constructor(
     @InjectRepository(Skill) private skillsRepo: Repository<Skill>,
     @InjectRepository(User) private usersRepo: Repository<User>,
+    private notifications: NotificationsService,
   ) {}
 
   async addSkill(userId: string, body: any) {
@@ -16,6 +18,7 @@ export class SkillsService {
     if (!name || !proficiency) throw new BadRequestException('Skill name and proficiency required');
     const skill = this.skillsRepo.create({ name, proficiency, yearsUsed: yearsUsed || 0, monthsUsed: monthsUsed || 0, skillType, userId });
     await this.skillsRepo.save(skill);
+    await this.notifications.create(userId, 'New Skill Added', `${name} was added to your profile.`);
     return this.getUser(userId);
   }
 
@@ -26,6 +29,11 @@ export class SkillsService {
       return this.skillsRepo.create({ name, proficiency, yearsUsed: yearsUsed || 0, monthsUsed: monthsUsed || 0, skillType, userId });
     });
     await this.skillsRepo.save(entities);
+    await this.notifications.create(
+      userId,
+      'New Skills Added',
+      `${entities.length} skill${entities.length === 1 ? '' : 's'} added to your profile.`,
+    );
     return this.getUser(userId);
   }
 

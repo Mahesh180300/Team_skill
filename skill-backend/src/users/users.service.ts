@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const isUuid = (id: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -19,6 +20,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private repo: Repository<User>,
     private cloudinary: CloudinaryService,
+    private notifications: NotificationsService,
   ) {}
 
   async getProfile(userId: string) {
@@ -37,6 +39,7 @@ export class UsersService {
     if (lastName) updates.lastName = lastName;
     if (name) updates.name = name;
     await this.repo.update(userId, updates);
+    await this.notifications.create(userId, 'Profile Updated', 'Your profile details were updated.');
     return this.getProfile(userId);
   }
 
@@ -54,6 +57,7 @@ export class UsersService {
       resumeFileType: file.mimetype,
       resumeData: '',
     });
+    await this.notifications.create(userId, 'Resume Uploaded', 'Your resume has been uploaded successfully.');
     return this.getProfile(userId);
   }
 

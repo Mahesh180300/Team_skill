@@ -55,6 +55,7 @@ export default function CertificationsPage() {
   const [error, setError] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [toast, setToast] = useState("");
+  const [toastType, setToastType] = useState("success");
   const [showModal, setShowModal] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [loadingCerts, setLoadingCerts] = useState(true);
@@ -70,10 +71,17 @@ export default function CertificationsPage() {
   const callUpdate = useApi(setUpdatingCert);
   const callDelete = useApi(setDeletingCert);
 
-  const showToast = (msg) => {
+  const showToast = (msg, type = "success") => {
     setToast(msg);
+    setToastType(type);
     setTimeout(() => setToast(""), 2500);
   };
+
+  const getCertifications = (response) =>
+    Array.isArray(response?.certifications) ? response.certifications : null;
+
+  const responseError = (response, fallback) =>
+    response?.message || response?.error || fallback;
 
   const refreshStats = () => {
     api.getCertStats(token).then(setCertStats).catch(() => {});
@@ -87,17 +95,18 @@ export default function CertificationsPage() {
 
   useEffect(() => {
     setLoadingCerts(true);
+
     api.getProfile(token).then((d) => {
-      setCerts(d.certifications || []);
+      const certifications = getCertifications(d);
+      if (!certifications) {
+        setCerts([]);
+        showToast(responseError(d, "Could not load certifications."), "error");
+      } else {
+        setCerts(certifications);
+      }
       setLoadingCerts(false);
-    });
-  }, []);
-
-  useEffect(() => {
-    setLoadingCerts(true);
-
-    api.getProfile(token).then((d) => {
-      setCerts(d.certifications || []);
+    }).catch((err) => {
+      showToast(err.message || "Could not load certifications.", "error");
       setLoadingCerts(false);
     });
 
@@ -131,15 +140,19 @@ export default function CertificationsPage() {
     setFormErrors({});
     await callAdd(async () => {
       const data = await api.addCert(token, { ...form, name: certName, year: form.year ? Number(form.year) : undefined, issuedOn: form.issuedOn || undefined, expiryDate: form.expiryDate || undefined }, selectedFile);
-      if (data.error) { setError(data.error); return; }
-      setCerts(data.certifications);
-      setSharedProfile((p) => ({ ...p, certifications: data.certifications }));
+      const certifications = getCertifications(data);
+      if (!certifications) {
+        setError(responseError(data, "Could not add certification. Please try again."));
+        return;
+      }
+      setCerts(certifications);
+      setSharedProfile((p) => ({ ...p, certifications }));
       setForm({ name: "", customName: "", issuer: "", issuedOn: "", expiryDate: "" });
       setSelectedFile(null);
       setShowModal(false);
       showToast("Certification added successfully.");
       refreshStats();
-      const newTotal = data.certifications.length;
+      const newTotal = certifications.length;
       setCurrentPage(Math.ceil(newTotal / cardsPerPage));
     });
   };
@@ -147,14 +160,18 @@ export default function CertificationsPage() {
   const remove = async (certId) => {
     await callDelete(async () => {
       const data = await api.deleteCert(token, certId);
+      const certifications = getCertifications(data);
+      if (!certifications) {
+        showToast(responseError(data, "Could not delete certification. Please try again."), "error");
+        return;
+      }
       setCerts((prev) => {
-        const updated = data.certifications;
-        const newTotal = updated.length;
+        const newTotal = certifications.length;
         const newTotalPages = Math.ceil(newTotal / cardsPerPage);
         setCurrentPage((p) => Math.min(p, newTotalPages || 1));
-        return updated;
+        return certifications;
       });
-      setSharedProfile((p) => ({ ...p, certifications: data.certifications }));
+      setSharedProfile((p) => ({ ...p, certifications }));
       setDeleteTargetId(null);
       showToast("Certification deleted successfully.");
       refreshStats();
@@ -187,9 +204,13 @@ export default function CertificationsPage() {
     await callUpdate(async () => {
       const resolvedName = editForm.name === "__other__" ? (editForm.customName || "").trim() : editForm.name;
       const data = await api.editCert(token, editingCert.id, { ...editForm, name: resolvedName, issuedOn: editForm.issuedOn || undefined, expiryDate: editForm.expiryDate || undefined }, editFile);
-      if (data.error) { setEditError(data.error); return; }
-      setCerts(data.certifications);
-      setSharedProfile((p) => ({ ...p, certifications: data.certifications }));
+      const certifications = getCertifications(data);
+      if (!certifications) {
+        setEditError(responseError(data, "Could not update certification. Please try again."));
+        return;
+      }
+      setCerts(certifications);
+      setSharedProfile((p) => ({ ...p, certifications }));
       closeEdit();
       showToast("Certification updated successfully");
       refreshStats();
@@ -228,7 +249,7 @@ export default function CertificationsPage() {
           Add Certification
         </Button>
       } />
-      {toast && <div className="toast success">{toast}</div>}
+      {toast && <div className={`toast ${toastType}`}>{toast}</div>}
 
       {/* ── Summary Stats ────────────────────────────────────────────────────── */}
       <div className="cert-stats-grid">

@@ -8,6 +8,7 @@ import { CertificationsModule } from './certifications/certifications.module';
 import { AdminModule } from './admin/admin.module';
 import { LookupModule } from './lookup/lookup.module';
 import { ChatModule } from './chat/chat.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { ChatModule } from './chat/chat.module';
     AdminModule,
     LookupModule,
     ChatModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

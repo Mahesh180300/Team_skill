@@ -12,15 +12,45 @@ import EditButton from "../components/common/EditButton";
 import useDeleteConfirm from "../hooks/useDeleteConfirm";
 import Breadcrumb from "../components/common/Breadcrumb";
 import Pagination from "../components/common/Pagination";
+import LayersIcon from "@mui/icons-material/Layers";
+import StarIcon from "@mui/icons-material/Star";
+import CategoryIcon from "@mui/icons-material/Category";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 // const LEVEL_COLOR = { Beginner: "badge-beginner", Intermediate: "badge-intermediate", Advanced: "badge-advanced" };
 const SKILL_TYPES = ["Primary Skill", "Secondary Skill"];
 
 const STAT_META = [
-  { key: "total",          label: "Total Skills",     icon: " 🗂️", iconBg: "#c1d0e5", iconColor: "#1d4ed8", accent: "#1d3986", lightBg: "#eff6ff", subtitle: "All skills added" },
-  { key: "primarySkill",   label: "Primary Skills",   icon: " ⭐", iconBg: "#b4e5c5", iconColor: "#16a34a", accent: "#1c793e", lightBg: "#f0fdf4", subtitle: "Core expertise" },
-  { key: "secondarySkill", label: "Secondary Skills", icon: "🔶", iconBg: "#ffc395", iconColor: "#d97706", accent: "#cd7510", lightBg: "#fffbeb", subtitle: "Supporting skills" },
+  {
+    key: "total",
+    label: "Total Skills",
+    icon: LayersIcon,
+    iconBg: "#EEF2FF",
+    iconColor: "#4F46E5",
+    accent: "#1D3986",
+    lightBg: "#EFF6FF",
+    subtitle: "All skills added",
+  },
+  {
+    key: "primarySkill",
+    label: "Primary Skills",
+    icon: StarIcon,
+    iconBg: "#ECFDF5",
+    iconColor: "#16A34A",
+    accent: "#1C793E",
+    lightBg: "#F0FDF4",
+    subtitle: "Core expertise",
+  },
+  {
+    key: "secondarySkill",
+    label: "Secondary Skills",
+    icon: CategoryIcon,
+    iconBg: "#FFF7ED",
+    iconColor: "#EA580C",
+    accent: "#CD7510",
+    lightBg: "#FFFBEB",
+    subtitle: "Supporting skills",
+  },
 ];
 
 const EMPTY_FORM = { name: "", skillType: "Primary Skill", proficiency: "Beginner", yearsUsed: "", monthsUsed: "" };
@@ -293,7 +323,7 @@ export default function SkillsPage() {
 
       {/* ── Stat Cards ── */}
       <div className="skill-stats-grid">
-        {STAT_META.map(({ key, label, icon, iconBg, iconColor, accent, lightBg, subtitle }) => {
+        {STAT_META.map(({ key, label, icon: Icon, iconBg, iconColor, accent, lightBg, subtitle }) => {
           const pct = counts.total > 0 ? Math.round((counts[key] / counts.total) * 100) : (key === "total" ? 100 : 0);
           const barWidth = key === "total" ? 100 : pct;
           return (
@@ -302,7 +332,9 @@ export default function SkillsPage() {
     "--stat-light-bg": STAT_COLORS[key].lightBg,
  }}>
               <div className="skill-stat-top">
-                <div className="skill-stat-icon" style={{ background: iconBg, color: iconColor }}>{icon}</div>
+                <div className="skill-stat-icon"  style={{ background: iconBg, color: iconColor }}>
+                    <Icon sx={{ fontSize: 24 }} />
+               </div>
                 <span className="skill-stat-label" style={{ background: lightBg, color: accent }}>{label}</span>
               </div>
               <div className="skill-stat-count" style={{ color: accent }}>{counts[key]}</div>
@@ -333,7 +365,7 @@ export default function SkillsPage() {
               <input
                 className="emp-search-input"
                 type="text"
-                placeholder="Search skills..."
+                placeholder="Search skill..."
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
               />

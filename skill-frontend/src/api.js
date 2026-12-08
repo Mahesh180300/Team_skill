@@ -135,6 +135,13 @@ const api = {
   updateLastSeen: (token) =>
     fetch(`${BASE}/profile/last-seen`, { method: 'PATCH', headers: headers(token) }).then((r) => r.json()),
 
+  // Notifications
+  getNotifications: (token) =>
+    fetch(`${BASE}/notifications`, { headers: headers(token) }).then(safeJson),
+  markNotificationAsRead: (token, notificationId) =>
+    fetch(`${BASE}/notifications/${encodeURIComponent(notificationId)}/read`, { method: 'PATCH', headers: headers(token) }).then(safeJson),
+  markAllNotificationsAsRead: (token) =>
+    fetch(`${BASE}/notifications/read-all`, { method: 'PATCH', headers: headers(token) }).then(safeJson),
 
   // Lookup
   getLookupValues: (type) =>

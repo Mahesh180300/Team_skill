@@ -5,6 +5,7 @@ import { Certification } from './certification.entity';
 import { User } from '../users/user.entity';
 import { CERTIFICATION_OPTIONS } from '../common/constants/certification-options.constant';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const CERT_MIMES = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -14,6 +15,7 @@ export class CertificationsService {
     @InjectRepository(Certification) private certsRepo: Repository<Certification>,
     @InjectRepository(User) private usersRepo: Repository<User>,
     private cloudinary: CloudinaryService,
+    private notifications: NotificationsService,
   ) {}
 
   getCertificationOptions() {
@@ -46,6 +48,7 @@ export class CertificationsService {
       ...fileFields,
     });
     await this.certsRepo.save(cert);
+    await this.notifications.create(userId, 'Certification Added', `${name} was added to your profile.`);
     return this.getUser(userId);
   }
 
@@ -74,6 +77,7 @@ export class CertificationsService {
     }
 
     await this.certsRepo.save(cert);
+    await this.notifications.create(userId, 'Certification Updated', `${cert.name} was updated.`);
     return this.getUser(userId);
   }
 
