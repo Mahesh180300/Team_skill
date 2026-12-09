@@ -36,10 +36,10 @@ export class LookupService {
     await this.typeRepo.delete(id);
   }
 
-  async createValue(typeId: number, value: string) {
-    const type = await this.typeRepo.findOne({ where: { id: typeId } });
+  async createValue(typeid: number, value: string) {
+    const type = await this.typeRepo.findOne({ where: { id: typeid } });
     if (!type) throw new NotFoundException('Lookup type not found');
-    return this.valueRepo.save(this.valueRepo.create({ value, typeId }));
+    return this.valueRepo.save(this.valueRepo.create({ value, typeid }));
   }
 
   async updateValue(id: number, value: string) {

@@ -16,9 +16,9 @@ export class LookupValue {
   updatedAt: Date;
 
   @ManyToOne(() => LookupType, (t) => t.values, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'typeId' })
+  @JoinColumn({ name: 'typeid' })
   lookupType: LookupType;
 
   @Column()
-  typeId: number;
+  typeid: number;
 }
