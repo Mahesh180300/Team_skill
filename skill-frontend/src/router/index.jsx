@@ -16,6 +16,7 @@ import DashboardPage from "../pages/DashboardPage";
 import EmployeesPage from "../pages/EmployeesPage";
 import EmployeeDetailPage from "../pages/EmployeeDetailPage";
 import LookupPage from "../pages/LookupPage";
+import ProjectAllocationPage from "../pages/ProjectAllocationPage";
 
 function AppLayout() {
   return (
@@ -47,6 +48,8 @@ export const router = createBrowserRouter([
       { path: ROUTES.EMPLOYEES,      element: <PrivateRoute adminOnly><EmployeesPage /></PrivateRoute> },
       { path: ROUTES.EMPLOYEE_DETAIL, element: <PrivateRoute adminOnly><EmployeeDetailPage /></PrivateRoute> },
       { path: ROUTES.LOOKUP,         element: <PrivateRoute adminOnly><LookupPage /></PrivateRoute> },
+      {path: ROUTES.PROJECT_ALLOCATION,element: (<PrivateRoute adminOnly><ProjectAllocationPage /></PrivateRoute>),
+      },
     ],
   },
   { path: "/", element: <Navigate to={ROUTES.LOGIN} replace /> },

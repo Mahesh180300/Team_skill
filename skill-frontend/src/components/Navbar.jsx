@@ -98,6 +98,11 @@ export default function Sidebar() {
     label: "Employees",
   },
   {
+  key: ROUTES.PROJECT_ALLOCATION,
+  icon: <i className="fa-solid fa-diagram-project"></i>,
+  label: "Project Allocation",
+  },
+  {
     key: ROUTES.LOOKUP,
     icon: <i className="fa-solid fa-database"></i>,
     label: "Master Data",

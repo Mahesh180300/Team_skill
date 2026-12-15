@@ -11,5 +11,6 @@ export const ROUTES = {
   EMPLOYEES:       "/employees",
   EMPLOYEE_DETAIL: "/employees/:id",
   LOOKUP:          "/lookup",
+  PROJECT_ALLOCATION: "/project-allocation",
   CHAT:            "/chat",
 };
