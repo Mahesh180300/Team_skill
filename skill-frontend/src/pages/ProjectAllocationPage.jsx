@@ -2,7 +2,12 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api";
+import ConfirmDialog from "../components/common/ConfirmDialog";
+import DialogBox from "../components/common/DialogBox";
 import "./ProjectAllocation.css";
+
+const DRAFT_STORAGE_KEY = "team-skill-project-allocation-drafts";
+const PROJECTS_PER_PAGE = 5;
 
 const draftProjects = [
   {
@@ -46,13 +51,26 @@ export default function ProjectAllocationPage() {
     const [jobDescription, setJobDescription] = useState("");
     const [skillOptions, setSkillOptions] = useState([]);
     const [employees, setEmployees] = useState([]);
-    const [employeeSearch, setEmployeeSearch] = useState("");
     const [selectedEmployees, setSelectedEmployees] = useState([]);
-    const [formError, setFormError] = useState("");
+    const [savedDrafts, setSavedDrafts] = useState([]);
+    const [currentDraftId, setCurrentDraftId] = useState(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [showValidationDialog, setShowValidationDialog] = useState(false);
+    const [validationTitle, setValidationTitle] = useState("Project details required");
+    const [validationMessage, setValidationMessage] = useState("");
+    const [showCompletionDialog, setShowCompletionDialog] = useState(false);
+    const [toast, setToast] = useState("");
+    const [toastType, setToastType] = useState("success");
     const { token } = useAuth();
     const [requiredSkills, setRequiredSkills] = useState([
   { skill: "", experience: "" },
 ]);
+
+    const showToast = (message, type = "success") => {
+      setToast(message);
+      setToastType(type);
+      window.setTimeout(() => setToast(""), 2500);
+    };
 
     useEffect(() => {
       if (!showWizard) return;
@@ -66,6 +84,21 @@ export default function ProjectAllocationPage() {
         .catch(() => setEmployees([]));
     }, [showWizard, token]);
 
+    useEffect(() => {
+      try {
+        const storedDrafts = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (!storedDrafts) return;
+        const parsedDrafts = JSON.parse(storedDrafts);
+        if (!Array.isArray(parsedDrafts)) {
+          throw new Error("Stored project allocation drafts are not a list.");
+        }
+        setSavedDrafts(parsedDrafts);
+      } catch (error) {
+        console.error("Unable to load project allocation drafts.", error);
+        showToast("Saved project drafts could not be loaded.", "error");
+      }
+    }, []);
+
     const projectName = selectedProject === "create-new" ? newProjectName.trim() : selectedProject;
     const validRequiredSkills = requiredSkills.filter((item) => item.skill);
 
@@ -73,15 +106,18 @@ export default function ProjectAllocationPage() {
       const skill = employee.skills?.find(
         (item) => item.name?.toLowerCase() === skillName.toLowerCase()
       );
-      if (!skill) return 0;
+      if (!skill) return -1;
       return Number(skill.yearsUsed || 0) + Number(skill.monthsUsed || 0) / 12;
     };
 
-    const matchingEmployees = employees.filter((employee) => {
-      if (!employeeSearch.trim()) return true;
-      const name = `${employee.firstName || ""} ${employee.lastName || ""} ${employee.name || ""}`.toLowerCase();
-      return name.includes(employeeSearch.trim().toLowerCase());
-    });
+    const matchingEmployees = validRequiredSkills.length
+      ? employees.filter((employee) =>
+        validRequiredSkills.every((required) =>
+          getEmployeeSkillExperience(employee, required.skill) >= Number(required.experience)
+        )
+      )
+      : [];
+    const matchedEmployeeCount = matchingEmployees.length;
 
     const toggleEmployee = (employeeId) => {
       setSelectedEmployees((current) =>
@@ -93,26 +129,120 @@ export default function ProjectAllocationPage() {
 
     const goToEmployeeSkills = () => {
       if (!projectName) {
-        setFormError("Please select or enter a project name.");
+        setValidationTitle("Project details required");
+        setValidationMessage("Please select or enter a project name before continuing.");
+        setShowValidationDialog(true);
         return;
       }
       if (!validRequiredSkills.length || validRequiredSkills.some((item) => item.experience === "")) {
-        setFormError("Please add at least one skill and required experience.");
+        setValidationTitle("Project details required");
+        setValidationMessage("Please add at least one skill and its required experience before continuing.");
+        setShowValidationDialog(true);
         return;
       }
-      setFormError("");
       setWizardStep(2);
     };
 
-    const closeWizard = () => {
+    const goToAllocationSummary = () => {
+      if (!selectedEmployees.length) {
+        setValidationTitle("Employee selection required");
+        setValidationMessage("Please select at least one matching employee before continuing.");
+        setShowValidationDialog(true);
+        return;
+      }
+      setWizardStep(3);
+    };
+
+    const resetWizard = () => {
       setShowWizard(false);
       setWizardStep(1);
-      setFormError("");
+      setSelectedProject("");
+      setNewProjectName("");
+      setJobDescription("");
+      setRequiredSkills([{ skill: "", experience: "" }]);
       setSelectedEmployees([]);
+      setCurrentDraftId(null);
+      setShowCompletionDialog(false);
     };
+
+    const cancelWizard = () => {
+      if (window.confirm("Are you sure you want to delete this project allocation and discard its details?")) {
+        resetWizard();
+      }
+    };
+
+    const saveDraft = () => {
+      const id = currentDraftId || `project-draft-${Date.now()}`;
+      const draft = {
+        id,
+        name: projectName || "Untitled Project",
+        selectedProject,
+        newProjectName,
+        jobDescription,
+        requiredSkills,
+        selectedEmployees,
+        wizardStep,
+        updatedAt: new Date().toISOString(),
+      };
+      const updatedDrafts = currentDraftId
+        ? savedDrafts.map((item) => item.id === currentDraftId ? draft : item)
+        : [draft, ...savedDrafts];
+
+      try {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(updatedDrafts));
+        setSavedDrafts(updatedDrafts);
+        showToast("Project allocation saved as a draft.");
+        resetWizard();
+      } catch (error) {
+        console.error("Unable to save project allocation draft.", error);
+        showToast("Project draft could not be saved in this browser.", "error");
+      }
+    };
+
+    const continueDraft = (draft) => {
+      setCurrentDraftId(draft.id);
+      setSelectedProject(draft.selectedProject || "");
+      setNewProjectName(draft.newProjectName || "");
+      setJobDescription(draft.jobDescription || "");
+      setRequiredSkills(Array.isArray(draft.requiredSkills) && draft.requiredSkills.length
+        ? draft.requiredSkills
+        : [{ skill: "", experience: "" }]);
+      setSelectedEmployees(Array.isArray(draft.selectedEmployees) ? draft.selectedEmployees : []);
+      setWizardStep(draft.wizardStep || 1);
+      setShowWizard(true);
+    };
+
+    const continueProject = (project) => {
+      if (project.isSavedDraft) {
+        continueDraft(project);
+        return;
+      }
+
+      setCurrentDraftId(null);
+      setSelectedProject(project.name);
+      setNewProjectName("");
+      setJobDescription("");
+      setRequiredSkills([{ skill: "", experience: "" }]);
+      setSelectedEmployees([]);
+      setWizardStep(1);
+      setShowWizard(true);
+    };
+
+    const projectRows = [
+      ...savedDrafts.map((draft) => ({ ...draft, status: "Draft", isSavedDraft: true })),
+      ...draftProjects.map((project) => ({ ...project, status: "Draft", isSavedDraft: false })),
+      ...assignedProjects.map((project) => ({ ...project, status: "Assigned" })),
+    ];
+    const totalProjectPages = Math.ceil(projectRows.length / PROJECTS_PER_PAGE);
+    const paginatedProjects = projectRows.slice(
+      (currentPage - 1) * PROJECTS_PER_PAGE,
+      currentPage * PROJECTS_PER_PAGE
+    );
+
     if (showWizard) {
   return (
     <div className="page project-allocation-page">
+      {toast && <div className={`toast ${toastType}`}>{toast}</div>}
       <div className="page-header">
         <div>
           <h1>New Project Allocation</h1>
@@ -120,11 +250,6 @@ export default function ProjectAllocationPage() {
             Add project details, match employee skills, and complete allocation.
           </p>
         </div>
-
-        <button className="pa-secondary-btn" onClick={closeWizard}>
-          <i className="fa-solid fa-xmark"></i>
-          Cancel
-        </button>
       </div>
 
       <div className="pa-wizard-card">
@@ -150,7 +275,6 @@ export default function ProjectAllocationPage() {
                 onChange={(e) => {
                   setSelectedProject(e.target.value);
                   setNewProjectName("");
-                  setFormError("");
                 }}
               >
                 <option value="">Select Project</option>
@@ -172,7 +296,6 @@ export default function ProjectAllocationPage() {
                   value={newProjectName}
                   onChange={(e) => {
                     setNewProjectName(e.target.value);
-                    setFormError("");
                   }}
                 />
               </div>
@@ -194,41 +317,54 @@ export default function ProjectAllocationPage() {
               <label>Required Skills</label>
               {requiredSkills.map((item, index) => (
                 <div className="pa-skill-row" key={index}>
-                  <div>
-                    <label>Skill</label>
-                    <select
-                      className="pa-form-control"
-                      value={item.skill}
-                      onChange={(e) => {
-                        const updatedSkills = [...requiredSkills];
-                        updatedSkills[index].skill = e.target.value;
-                        setRequiredSkills(updatedSkills);
-                        setFormError("");
+                  <div className="pa-skill-fields">
+                    <div>
+                      <label>Skill</label>
+                      <select
+                        className="pa-form-control"
+                        value={item.skill}
+                        onChange={(e) => {
+                          const updatedSkills = [...requiredSkills];
+                          updatedSkills[index].skill = e.target.value;
+                          setRequiredSkills(updatedSkills);
+                        }}
+                      >
+                        <option value="">Select Skill</option>
+                        {(skillOptions.length ? skillOptions : ["React JS", "JavaScript", "Python", "Java", "SQL"]).map((skill) => (
+                          <option key={skill} value={skill}>{skill}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Required Experience (Years)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        className="pa-form-control"
+                        placeholder="Years"
+                        value={item.experience}
+                        onChange={(e) => {
+                          const updatedSkills = [...requiredSkills];
+                          updatedSkills[index].experience = e.target.value;
+                          setRequiredSkills(updatedSkills);
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {requiredSkills.length > 1 && (
+                    <button
+                      type="button"
+                      className="pa-delete-skill-btn"
+                      aria-label={`Remove ${item.skill || "skill"} requirement`}
+                      title="Remove skill"
+                      onClick={() => {
+                        setRequiredSkills(requiredSkills.filter((_, skillIndex) => skillIndex !== index));
                       }}
                     >
-                      <option value="">Select Skill</option>
-                      {(skillOptions.length ? skillOptions : ["React JS", "JavaScript", "Python", "Java", "SQL"]).map((skill) => (
-                        <option key={skill} value={skill}>{skill}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label>Required Experience (Years)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.5"
-                      className="pa-form-control"
-                      placeholder="Years"
-                      value={item.experience}
-                      onChange={(e) => {
-                        const updatedSkills = [...requiredSkills];
-                        updatedSkills[index].experience = e.target.value;
-                        setRequiredSkills(updatedSkills);
-                        setFormError("");
-                      }}
-                    />
-                  </div>
+                      <i className="fa-solid fa-trash" aria-hidden="true"></i>
+                    </button>
+                  )}
                 </div>
               ))}
               <button
@@ -245,43 +381,38 @@ export default function ProjectAllocationPage() {
 
         {wizardStep === 2 && (
           <div className="pa-employee-step">
-            <div className="pa-required-skills">
-              <span>Required for this project</span>
-              <div>
-                {validRequiredSkills.map((item) => (
-                  <span className="pa-required-skill" key={`${item.skill}-${item.experience}`}>
-                    {item.skill} · {item.experience}+ yrs
-                  </span>
-                ))}
+            <div className="pa-employee-step-header">
+              <div className="pa-required-skills">
+                <span>Required Skill And Experience</span>
+                <div>
+                  {validRequiredSkills.map((item) => (
+                    <span className="pa-required-skill" key={`${item.skill}-${item.experience}`}>
+                      {item.skill} · {item.experience}+ yrs
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            <div className="pa-form-group pa-employee-search">
-              <label htmlFor="employeeSearch">Find Employee</label>
-              <input
-                id="employeeSearch"
-                type="search"
-                className="pa-form-control"
-                placeholder="Search by employee name"
-                value={employeeSearch}
-                onChange={(e) => setEmployeeSearch(e.target.value)}
-              />
+              <div className="pa-matched-employees">
+                <span>Matched Employees</span>
+                <strong>{matchedEmployeeCount} / {employees.length}</strong>
+              </div>
             </div>
 
             <div className="pa-employee-list">
               {matchingEmployees.map((employee) => {
                 const employeeId = employee.id || employee._id;
                 const employeeName = `${employee.firstName || ""} ${employee.lastName || ""}`.trim() || employee.name || "Employee";
-                const matchedSkills = validRequiredSkills.filter((required) =>
-                  getEmployeeSkillExperience(employee, required.skill) >= Number(required.experience)
-                );
 
                 return (
-                  <label className={`pa-employee-card ${selectedEmployees.includes(employeeId) ? "pa-employee-selected" : ""}`} key={employeeId}>
+                  <label
+                    className={`pa-employee-card ${selectedEmployees.includes(employeeId) ? "pa-employee-selected" : ""}`}
+                    key={employeeId}
+                  >
                     <input
                       type="checkbox"
                       checked={selectedEmployees.includes(employeeId)}
                       onChange={() => toggleEmployee(employeeId)}
+                      aria-label={`Select ${employeeName}`}
                     />
                     <div className="pa-employee-avatar">{employeeName.charAt(0).toUpperCase()}</div>
                     <div className="pa-employee-info">
@@ -298,12 +429,16 @@ export default function ProjectAllocationPage() {
                         )) : <span className="pa-no-skills">No skills added</span>}
                       </div>
                     </div>
-                    <span className="pa-match-count">{matchedSkills.length}/{validRequiredSkills.length} matched</span>
+                    <span className={`pa-billable-status ${employee.billable === "yes" ? "pa-billable-yes" : "pa-billable-no"}`}>
+                      {employee.billable === "yes" ? "Billable" : "Non-billable"}
+                    </span>
                   </label>
                 );
               })}
               {!matchingEmployees.length && (
-                <div className="pa-wizard-placeholder">No employees found.</div>
+                <div className="pa-wizard-placeholder">
+                  {employees.length ? "No employees match the required skills and experience." : "No employees available."}
+                </div>
               )}
             </div>
           </div>
@@ -314,7 +449,7 @@ export default function ProjectAllocationPage() {
             <div><span>Project</span><strong>{projectName}</strong></div>
             {jobDescription && <div><span>Job Description</span><p>{jobDescription}</p></div>}
             <div>
-              <span>Required Skills</span>
+              <span>Required Skills and Experience</span>
               <div className="pa-summary-skills">
                 {validRequiredSkills.map((item) => (
                   <span className="pa-required-skill" key={`${item.skill}-${item.experience}`}>
@@ -329,7 +464,11 @@ export default function ProjectAllocationPage() {
                 {selectedEmployees.map((employeeId) => {
                   const employee = employees.find((item) => (item.id || item._id) === employeeId);
                   const name = employee ? (`${employee.firstName || ""} ${employee.lastName || ""}`.trim() || employee.name) : "Employee";
-                  return <span className="pa-summary-employee" key={employeeId}>{name}</span>;
+                  return (
+                    <span className="pa-summary-employee" key={employeeId}>
+                      {name} · {employee?.billable === "yes" ? "Billable" : "Non-billable"}
+                    </span>
+                  );
                 })}
                 {!selectedEmployees.length && <span className="pa-no-skills">No employees selected</span>}
               </div>
@@ -337,11 +476,13 @@ export default function ProjectAllocationPage() {
           </div>
         )}
 
-        {formError && <div className="pa-form-error">{formError}</div>}
-
         <div className="pa-wizard-footer">
-          <button className="pa-secondary-btn" onClick={closeWizard}>Cancel</button>
+          <button type="button" className="pa-secondary-btn" onClick={cancelWizard}>Cancel</button>
           <div>
+            <button type="button" className="pa-secondary-btn" onClick={saveDraft}>
+              <i className="fa-solid fa-floppy-disk"></i>
+              Save as Draft
+            </button>
             {wizardStep > 1 && (
               <button type="button" className="pa-secondary-btn" onClick={() => setWizardStep((step) => step - 1)}>
                 <i className="fa-solid fa-arrow-left"></i>
@@ -355,13 +496,13 @@ export default function ProjectAllocationPage() {
               </button>
             )}
             {wizardStep === 2 && (
-              <button type="button" className="pa-primary-btn" onClick={() => setWizardStep(3)}>
+              <button type="button" className="pa-primary-btn" onClick={goToAllocationSummary}>
                 Review
                 <i className="fa-solid fa-arrow-right"></i>
               </button>
             )}
             {wizardStep === 3 && (
-              <button type="button" className="pa-primary-btn" onClick={closeWizard}>
+              <button type="button" className="pa-primary-btn" onClick={() => setShowCompletionDialog(true)}>
                 <i className="fa-solid fa-check"></i>
                 Complete Allocation
               </button>
@@ -369,11 +510,42 @@ export default function ProjectAllocationPage() {
           </div>
         </div>
       </div>
+
+      <DialogBox
+        isOpen={showValidationDialog}
+        onClose={() => setShowValidationDialog(false)}
+        title={validationTitle}
+        width={420}
+        footer={
+          <button type="button" className="pa-primary-btn" onClick={() => setShowValidationDialog(false)}>
+            OK
+          </button>
+        }
+      >
+        <p className="pa-dialog-message">{validationMessage}</p>
+      </DialogBox>
+
+      {showCompletionDialog && (
+        <ConfirmDialog
+          icon={<i className="fa-solid fa-circle-check"></i>}
+          title="Confirm project allocation"
+          message="Are you sure all project, skill, employee, and billing information is correct?"
+          confirmText="Complete Allocation"
+          cancelText="Review"
+          danger={false}
+          onCancel={() => setShowCompletionDialog(false)}
+          onConfirm={() => {
+            setShowCompletionDialog(false);
+            resetWizard();
+          }}
+        />
+      )}
     </div>
   );
 }
   return (
     <div className="page project-allocation-page">
+      {toast && <div className={`toast ${toastType}`}>{toast}</div>}
 
       {/* Page Header */}
       <div className="page-header">
@@ -393,94 +565,79 @@ export default function ProjectAllocationPage() {
         </button>
       </div>
 
-      {/* Draft Projects */}
       <section className="pa-section">
         <div className="pa-section-header">
           <div>
-            <h2>Draft Projects</h2>
-            <p>Continue working on incomplete project allocations.</p>
+            <h2>Project Allocations</h2>
+            <p>Continue a draft or review an existing allocation.</p>
           </div>
 
           <span className="pa-count">
-            {draftProjects.length} Drafts
+            {projectRows.length} Projects
           </span>
         </div>
 
         <div className="pa-project-list">
-          {draftProjects.map((project) => (
-            <div className="pa-project-card" key={project.id}>
+          {paginatedProjects.map((project) => (
+            <div className="pa-project-card" key={`${project.status}-${project.id}`}>
               <div className="pa-project-info">
                 <div className="pa-project-icon">
-                  <i className="fa-solid fa-folder-open"></i>
+                  <i className={`fa-solid ${project.status === "Draft" ? "fa-folder-open" : "fa-diagram-project"}`}></i>
                 </div>
 
                 <div>
                   <h3>{project.name}</h3>
                   <p>
-                    {project.skillCount} Required Skills
+                    {project.status === "Draft"
+                      ? `${project.requiredSkills?.filter((item) => item.skill).length || project.skillCount || 0} Required Skills`
+                      : `${project.employeeCount} Employees Assigned`}
                   </p>
                 </div>
               </div>
 
               <div className="pa-project-actions">
-                <span className="pa-status pa-draft-status">
-                  Draft
+                <span className={`pa-status ${project.status === "Draft" ? "pa-draft-status" : "pa-assigned-status"}`}>
+                  {project.status}
                 </span>
-
-                <button className="pa-secondary-btn">
-                  Continue Allocation
-                  <i className="fa-solid fa-arrow-right"></i>
-                </button>
+                {project.status === "Draft" ? (
+                  <button type="button" className="pa-secondary-btn" onClick={() => continueProject(project)}>
+                    Continue Allocation
+                    <i className="fa-solid fa-arrow-right"></i>
+                  </button>
+                ) : (
+                  <button type="button" className="pa-secondary-btn">
+                    View Details
+                    <i className="fa-solid fa-arrow-right"></i>
+                  </button>
+                )}
               </div>
             </div>
           ))}
+          {!projectRows.length && (
+            <div className="pa-wizard-placeholder">No project allocations yet.</div>
+          )}
         </div>
-      </section>
-
-      {/* Assigned Projects */}
-      <section className="pa-section">
-        <div className="pa-section-header">
-          <div>
-            <h2>Assigned Projects</h2>
-            <p>View projects with completed employee allocations.</p>
+        {projectRows.length > PROJECTS_PER_PAGE && (
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8, marginTop: 16 }}>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => setCurrentPage((page) => page - 1)}
+              disabled={currentPage === 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => setCurrentPage((page) => page + 1)}
+              disabled={currentPage === totalProjectPages}
+            >
+              Next →
+            </button>
           </div>
-
-          <span className="pa-count">
-            {assignedProjects.length} Projects
-          </span>
-        </div>
-
-        <div className="pa-project-list">
-          {assignedProjects.map((project) => (
-            <div className="pa-project-card" key={project.id}>
-              <div className="pa-project-info">
-                <div className="pa-project-icon">
-                  <i className="fa-solid fa-diagram-project"></i>
-                </div>
-
-                <div>
-                  <h3>{project.name}</h3>
-                  <p>
-                    {project.employeeCount} Employees Assigned
-                  </p>
-                </div>
-              </div>
-
-              <div className="pa-project-actions">
-                <span className="pa-status pa-assigned-status">
-                  Assigned
-                </span>
-
-                <button className="pa-secondary-btn">
-                  View Details
-                  <i className="fa-solid fa-arrow-right"></i>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+        )}
       </section>
-
     </div>
   );
 }

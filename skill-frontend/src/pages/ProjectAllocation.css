@@ -294,12 +294,19 @@
 
 .pa-skill-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr auto;
   gap: 16px;
   margin-bottom: 15px;
+  align-items: end;
 }
 
-.pa-skill-row > div {
+.pa-skill-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.pa-skill-fields > div {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -315,8 +322,23 @@
   width: 100%;
 }
 
+.pa-delete-skill-btn {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  background: #fff1f1;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+.pa-delete-skill-btn:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
 @media (max-width: 600px) {
-  .pa-skill-row {
+  .pa-skill-fields {
     grid-template-columns: 1fr;
   }
 }
@@ -376,8 +398,28 @@
   font-weight: 600;
 }
 
-.pa-employee-search {
-  max-width: 420px;
+.pa-employee-step-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pa-matched-employees {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 14px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pa-matched-employees strong {
+  color: var(--primary);
+  font-size: 18px;
 }
 
 .pa-employee-list {
@@ -397,6 +439,7 @@
   border-radius: 9px;
   background: var(--card-bg);
   cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .pa-employee-card:hover,
@@ -430,6 +473,24 @@
   min-width: 0;
 }
 
+.pa-billable-status {
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pa-billable-yes {
+  background: #e7f6ed;
+  color: #24834d;
+}
+
+.pa-billable-no {
+  background: #fff5df;
+  color: #a66a12;
+}
+
 .pa-employee-info strong {
   color: var(--text-primary);
   font-size: 14px;
@@ -461,12 +522,6 @@
 .pa-no-skills {
   color: var(--text-secondary);
   font-size: 12px;
-}
-
-.pa-match-count {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .pa-allocation-summary {
@@ -511,12 +566,28 @@
   color: #24834d;
 }
 
+.pa-dialog-message {
+  margin: 0;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
 @media (max-width: 600px) {
+  .pa-employee-step-header {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .pa-matched-employees {
+    align-items: flex-start;
+    padding: 0 0 14px;
+  }
+
   .pa-employee-card {
     grid-template-columns: auto 42px minmax(0, 1fr);
   }
 
-  .pa-match-count {
+  .pa-billable-status {
     grid-column: 3;
   }
 
