@@ -302,8 +302,9 @@
 
 .pa-skill-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr auto;
   gap: 16px;
+  align-items: end;
 }
 
 .pa-skill-fields > div {
@@ -312,14 +313,18 @@
   gap: 8px;
 }
 
-.pa-skill-row label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
+.pa-delete-skill-btn {
+  border: none;
+  background: transparent;
+  color: #dc3545;
+  cursor: pointer;
+  font-size: 10px;
+  padding: 10px;
+  margin-bottom: 5px;
 }
 
-.pa-skill-row .pa-form-control {
-  width: 100%;
+.pa-delete-skill-btn:hover {
+  color: #b02a37;
 }
 
 .pa-delete-skill-btn {
@@ -600,3 +605,21 @@
     justify-content: flex-end;
   }
 }
+
+.pa-delete-skill-btn {
+  border-color: #fecaca;
+  background: #fff1f1;
+  color: #dc2626;
+}
+
+.pa-delete-skill-btn:hover {
+  color: #b02a37;
+}
+
+/* .pa-wizard-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border-color);
+} */

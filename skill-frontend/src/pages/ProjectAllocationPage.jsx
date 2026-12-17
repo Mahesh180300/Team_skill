@@ -250,6 +250,11 @@ export default function ProjectAllocationPage() {
             Add project details, match employee skills, and complete allocation.
           </p>
         </div>
+
+        {/* <button className="pa-secondary-btn" onClick={closeWizard}>
+          <i className="fa-solid fa-xmark"></i>
+          Cancel
+        </button> */}
       </div>
 
       <div className="pa-wizard-card">
@@ -479,10 +484,16 @@ export default function ProjectAllocationPage() {
         <div className="pa-wizard-footer">
           <button type="button" className="pa-secondary-btn" onClick={cancelWizard}>Cancel</button>
           <div>
-            <button type="button" className="pa-secondary-btn" onClick={saveDraft}>
+            {/* <button type="button" className="pa-secondary-btn" onClick={saveDraft}>
+              <i className="fa-solid fa-floppy-disk"></i>
+              Save as Draft
+            </button> */}
+           {wizardStep >= 1 && wizardStep <= 3 && (
+       <button type="button" className="pa-secondary-btn" onClick={saveDraft}>
               <i className="fa-solid fa-floppy-disk"></i>
               Save as Draft
             </button>
+    )}
             {wizardStep > 1 && (
               <button type="button" className="pa-secondary-btn" onClick={() => setWizardStep((step) => step - 1)}>
                 <i className="fa-solid fa-arrow-left"></i>
@@ -566,7 +577,7 @@ export default function ProjectAllocationPage() {
       </div>
 
       <section className="pa-section">
-        <div className="pa-section-header">
+        {/* <div className="pa-section-header">
           <div>
             <h2>Project Allocations</h2>
             <p>Continue a draft or review an existing allocation.</p>
@@ -575,7 +586,7 @@ export default function ProjectAllocationPage() {
           <span className="pa-count">
             {projectRows.length} Projects
           </span>
-        </div>
+        </div> */}
 
         <div className="pa-project-list">
           {paginatedProjects.map((project) => (
